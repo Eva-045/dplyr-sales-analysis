@@ -1,0 +1,281 @@
+---
+title: "RetailSales_Untidy"
+author: "Evelynne Wangari"
+date: "2026-04-17"
+output:
+  pdf_document: default
+  html_document: default
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+```{r}
+install.packages("dplyr")
+install.packages("lubridate")
+install.packages("stringr")
+```
+
+```{r}
+library(dplyr)
+library(lubridate)
+library(stringr)
+```
+
+```{r}
+setwd("/cloud/project/")
+```
+
+```{r}
+df<-read.csv("/cloud/project/RetailSales_Untidy.csv",stringsAsFactors=FALSE)
+```
+
+
+#Q1 LOAD THE DATASE AND USE DIM() TO DISPLAY ITS DIMENSIONS.THEN USE GLIMPSE()TO INSPECT ALL COLUMN DATATYPES.LIST ANY COLUMNS WHOSE TYPE IS INCORRECT AND STATE WHAT EACH SHOULD BE CHANGED TO. 2MKS
+```{r}
+dim(df)
+glimpse(df)
+#sale_date should be date
+#Year should be integer
+```
+
+#Q2 IDENTIFY AND REMOVE ALL DUPLICATE ROWS FROM THE DATASET USING DISTINCT() TO. REPORT HOW MANY DUPLICATES WERE FOUND. STORE THE RESULTS IN A NEW DATAFRAME CALLED DF_CLEAN 2MKS
+```{r}
+df_clean<-df%>%
+  distinct()
+duplicates<-nrow(df)-nrow(df_clean)
+print(duplicates)
+```
+
+#Q3 THE SALE_DATE COLUMN CONTAINS DATES IN TWO FORMATS: YYYY-MM-DD AND DD/MM/YYYY. STANDARDISE ALL VALUES TO THE DATE TYPE IN YYYY-MM-DD FORMAT USING LUBRIDATE. THEN USE MUTATE()TO RE-EXTRACT CORRECT MONTH YEAR COLUMNS 2MKS
+```{r}
+df_clean%>%
+  mutate(sale_date=case_when(str_detect(sale_date, "-")~ymd(sale_date),
+                             str_detect(sale_date, "/")~dmy(sale_date)),
+         month=month(sale_date),
+         year=year(sale_date))%>%
+slice_head(n=5)
+```
+
+
+#Q4 THE PRODUCT CATEGORY COLUMN HAS INCONSISTENT CAPITALISATION(eg. 'electronics',ELECTRONICS','Electronics'). STANDARDISE ALL VALUES TO TITLE CASE USING MUTATE()AND STR_TO_TITLE() MKS1
+```{r}
+df_clean%>%
+  mutate(product_category=str_to_title(product_category))%>%
+head(5)
+```
+
+#Q5 STANDARDISE PAYMENT_METHOD TO TITLE CASE. REPLASE ALL 'N/A' STRING VALUES IN SALESPERSON AND RETURN WITH PROPER R NA VALUES USING na_if 1MK
+```{r}
+df_clean%>%
+  mutate(payment_method =str_to_title(payment_method),
+salesperson=na_if(salesperson, "N/A"),
+returned=na_if(returned, "N/A"))%>%
+  head(5)
+```
+
+#Q6 REMOVA ALL ROWS WHERE UNITS_SOOLD IS NEGATIVE OR ZERO AND ROWS WHERE UNIT_PRICE IS ZERO OR MISSING. USE FILTER() REPORT HOWMANY ROWS WERE REMOVED IN TOTAL 2MKS
+```{r}
+oldrows<-nrow(df)
+df_clean<-df%>%
+filter(!is.na(units_sold)&units_sold>0)%>%
+filter(!is.na(unit_price)&unit_price>0)
+rows_removed<-oldrows-nrow(df_clean)
+rows_removed
+```
+
+
+#Q7 STANDARDISE THE RETURNED COLUMN SO ALL VALUES ARE EITHER "YES' OR "NO' ,REPLACING ANY TRUE/FALSE VARIANS. USE MUTATE() AND CASE_WHEN() 1MK
+```{r}
+df_clean%>%
+  mutate(returned=case_when(returned %in% c("Yes","TRUE", "True")~"Yes",
+                            returned %in% c("No","FALSE", "False")~"No",
+                            TRUE~returned))%>%
+head(5)
+```
+
+
+#Q8 RECALCULATE TOTAL_REVENUE CORRECTLY AS UNITS SOLD*UNIT_PRICE USING MUTATE(),OVRWRITING THE EXISTING COLUMN WITH CORRECT VALUES 1MK
+```{r}
+df_clean%>%
+  mutate(total_revenue=units_sold*unit_price)%>%
+head(5)
+```
+
+#Q9 PRODUCE A SUMMARY OF REMAINING MISSING VALUES PER COLUMN AFTER ALL CLEANING STEPS.FOR NUMERIC COLUMNS WITH NAs ,REPLACE THEM WITH THE COLUMN MEDIAN. FOR CHARACTER COLUMNS,REPLACE NAs WITH THE STRING 'UNKNOWN' USE REPLACE_NA 2MK
+```{r}
+missing_summary<-sapply(df_clean,function(x) sum(is.na(x)))
+df_clean%>%
+  mutate(across(where(is.numeric),~ifelse(is.na(.),median(.,na.rm=TRUE),.)))%>%
+   mutate(across(where(is.character),~ifelse(is.na(.),"Unknown",.)))%>%
+  head(5)
+```
+
+
+#SECCTION B -- DESCRIPTIVE DATA ANALYSIS
+##Q10 USNING SUMMARISE(),CUMPUTE THE FOLLOWING STATISTICS FOR TOTAL_EVENUE ACROSS THE ENTIRE DATASET: MEAN, MEADIAN, STANDARD DEVIATION, VARIENCE, MINIMUN ,MAXIMUM,AND TOTAL SUM. DISPLAY ALL RESULTS IN A SINGLE SUMMARISED TABLE 2MKS
+```{r}
+summary<-df%>%
+  summarise(mean=mean(total_revenue),
+            median=median(total_revenue),
+            standard_deviation=sd(total_revenue),
+            varience=var(total_revenue),
+            minimum=min(total_revenue),
+            maximum=max(total_revenue),
+            total_sum=sum(total_revenue))
+summary
+```
+
+
+##Q11 GROUP THE DATA BY PRODDUCT_CATEGORY AND COMPUTE TOTAL REVENU,TOTAL UNITS SOLD AND TRANSACTION COUNT PER CATEGORY. UE ARANGE(DESC(..))TO ORDER BY TOTAL REVENUE DESCENDING 2MKS
+```{r}
+df_clean%>%
+  group_by(product_category)%>%
+  summarise(total_rev=sum(total_revenue),
+            total_units=sum(units_sold),
+           txn_count=n())%>%
+  arrange(desc(total_rev))%>%
+  head(5)
+```
+
+
+##Q12 GROOUP BY REGION AND COMPUTE THE MEAN,MEDIAN AND STANDARD DEVIATION OF UNIT_PRICE. IDENTIFY WHICH REGION HAS THE HIGHEST AVERAAGE UNIT PRICE 2MKS
+```{r}
+df_clean%>%
+  group_by(region)%>%
+  summarise(mean_price=mean(unit_price),
+            median_price=median(unit_price),
+            sd__price=sd(unit_price))%>%
+  arrange(desc(mean_price))%>%
+  head(5)
+```
+
+
+##Q13 USE FILTER()TO EXTRACT TRANSACTIONS WHERE TOTAL_REVENUE EXCEEDS THE OVRERALL MEAN. REPORT THE COUNT OF SUCH TRANSACTIONS AND THEIR PERCENTAGE SHARE OF ALL TRANSACTIONS 2MKS
+```{r}
+mean_rev<-mean(df_clean$total_revenue)
+above_mean<-df_clean%>%
+  filter(total_revenue> mean_rev)
+  count_above<-nrow(above_mean)
+  percentage_above<-count_above/nrow(df_clean)*100
+  head(5)
+  above_mean
+```
+
+
+##Q14 USE MUTATE() TO ADD A REVENUE_AFTER_DISCOUNT COLUMN:TOTAL_REVENUE*(1-DISCOUNT_PCT/100).THEN USE ARRANGE()AND SLICE_HEAD(N=5)TO DISPLAY THE TOP 5 TRANSACTIONS 2MKS
+```{r}
+df_clean%>%
+  mutate(revenue_after_discount=total_revenue*(1-discount_pct/100))%>%
+  arrange(desc(revenue_after_discount))%>%
+  slice_head(n=5)
+```
+
+
+##Q15 GROUP BY PAYMENT_METHOD AND COMPUTE THE COUNT AND PERCENTAGE SHARE OF EACH METHOD USING SUMMARISE(N=N())AND MUTATE(PCT=N/SUM(N)*100) 2MKS
+```{r}
+df_clean%>%
+  group_by(payment_method)%>%
+  summarise(n=n())%>%
+  mutate(pct=n/sum(n)*100)%>%
+  arrange(desc(n))
+```
+
+
+##Q16 GROUP BY PRODUCT_CATEGORY AND COMPUTE THE MEDIAN CUSTOMER AGE AD VARIENCE OF UNITS_SOLD. ARRANGE THE RESULTS BY MEDISN AGE IN DESCENDING ORDER 2MKS
+```{r}
+df_clean%>%
+  group_by(product_category)%>%
+  summarise(median_age=median(customer_age),
+            var_units=var(units_sold))%>%
+  arrange(desc(median_age))
+```
+
+
+##Q17 FILTER FOR EANSACTIONS WHERE RETURNED=='YES'. GROUP BY REGION AND COMPUTE THE TOTAL REVENUE LOST TO RETURNS. WHICH REGION HAS THE HIGHEST RETURNED REVENUE? 2MKS
+```{r}
+df_clean%>%
+  filter(returned=="Yes")%>%
+  group_by(region)%>%
+  summarise(returned_rev=sum(total_revenue))%>%
+  arrange(desc(returned_rev))
+#Kisumu has the highest returned revenue
+```
+
+##Q18 USE MUTATE()AND CASE_WHEN()TO CREATE A REVENUE_BAND COLUMN: 'LOW' (TOTAL_REVENUE<5000),'MEDIUM'(5000-20000), 'HIGH(<20000). COUNT THE TRANSACTIONS IN EACH BAND USING COUNT(REVENUE_BAND) 2MKS
+```{r}
+df_clean%>%
+  mutate(revenue_band=case_when(total_revenue<5000~"Low",
+                                total_revenue>=5000&total_revenue<=20000~"Medium",
+                                total_revenue>20000~"High"))%>%
+  count(revenue_band)
+```
+
+
+#SECTION C-- TIME SERIES ANALYSIS
+##Q19 GROUP THE CLEANED DATA BY YEAR AND MONTH AND COMPUTE TOTAL MNTHLY REVENUE AND TOTAL UNITS SOLD. ARRANGE CHRONOLOGICALLY USING ARRANGE(YEAR,MONTH). DISPLAY THE FIRST 6 AND LAST 6 ROWS OF THIS MONTHLY TIME SERIES 2MKS
+```{r}
+monthly<-df_clean%>%
+  group_by(year,month)%>%
+  summarise(monthly_rev=sum(total_revenue),
+            monthly_units=sum(units_sold),
+            .groups = "drop")%>%
+  arrange(year,month)
+head(monthly,6)
+tail(monthly,6)
+```
+
+
+##Q20 COMPARE TOTAL REVENUE BETWEEN 2022 AND 2023 USNG GROUP_BY(YAER).WHICH YEAR HAD HIGHER TOTAL REVENUE? USE MUTATE()WUTH LAG()TO COMPUTE THE YEAR-ONYEAR PERCENTAGE CHANGE IN REVENUE 2MKS
+```{r}
+yearly<-df_clean%>%
+  group_by(year)%>%
+  summarise(year_rev=sum(total_revenue))%>%
+  arrange(year)%>%
+  mutate(year_on_year_change=(year_rev-lag(year_rev))/lag(year_rev)*100)
+yearly
+```
+
+
+##Q21 IDENTIFY THE TOP 3 HIGHEST-REVENUE MONTHS(BY YEAR-MONTH COMBINATION). FOR EACH OF THOSSE MONTHS, IDENTIFY WHICH PRODUCT CATEGORY CONTRIBUTED THE MOST REVENUE. USE ARRANG(DESC(...)) ADN SLICE_HEAD() 2MKS
+```{r}
+top_months<-monthly%>%
+arrange(desc(monthly_rev))%>%
+  slice_head(n=3)
+top_months
+```
+
+
+##Q22 CREAE A AURTER COLUMN USING MUTATE() AND CASE_WHEN(): Q1= MONTHS 1-3,Q2=4-6,Q3= 7-9, Q4=10-12. COMPUTE QUARTERLY REEVENUE PER YEAR. WHICH QUARTER CONSISTENTLY GENERATES THE MOST REVENUE? 2MKS
+```{r}
+df_clean%>%
+  mutate(quarter=case_when(month %in% 1:3~"Q1",
+                           month %in% 4:6~"Q2",
+                           month %in% 7:9~"Q3",
+                           month %in% 10:12~"Q4"))%>%
+  group_by(year,quarter)%>%
+  summarise(q_rev=sum(total_revenue),.groups="drop")%>%
+  arrange(year, quarter)
+```
+
+
+##Q23 CALCULATE A 3-MONTH ROLLING AVERAGE OF TOTAL MONTHLY REVENUE USING MUTATE() AND LAG(): ROLL3=(REV+LAG(REV,1)+LAG(REV,2))/3. IN WHICH MONTH DID THE ROLLING AVERAGE REACH ITS PEAK?
+```{r}
+monthly%>%
+  mutate(roll3=(monthly_rev+lag(monthly_rev,1)+lag(monthly_rev,2))/3)%>%
+  arrange(desc(roll3))%>%
+  slice_head(n=1)
+```
+
+
+##Q24 COMPUTE THE AVERAGE REVENUE PER MONTH NUMBER(1-2) ACROSS BOTH YEARS COMBINED USING GROUP_BY(MONTH)AND SUMMARISE(AVG_REV=MEAN(TOTAL_REVENUE)).ARRANGE DESCENDING. WHICH MONTH SHOWS THE HIGHEST AND LOWEST AVERAGE REVENUE? 2MKS
+```{r}
+df_clean%>%
+  group_by(month)%>%
+  summarise(avg_rev=mean(total_revenue))%>%
+  arrange(desc(avg_rev))
+```
+```{r}
+write.csv(df,"ReteilSales2_tidy.csv")
+```
